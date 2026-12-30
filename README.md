@@ -1,51 +1,67 @@
 # input-rebinding
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Trysac/u626-input-rebinding/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/u626-input-rebinding/actions/workflows/ci.yml)
+A C++20 library that maps keys, buttons and axes to game actions with contexts, chords, conflict checks and profiles that survive new versions.
 
-Maps keys, buttons and axes to game actions with contexts, chords, conflict checks and profiles that survive new versions
+## Features
 
-## Problem
+- Bind actions to single keys, chords, or composite axes (keys + analog stick).
+- Context stack: higher contexts can hide lower context bindings.
+- Conflict resolution when rebinding: reject, swap, or replace.
+- Capture mode for user-friendly rebinding with reserved inputs.
+- Per-action hold duration and toggle mode for accessibility.
+- Save and load bindings as text profiles (version 1).
+- Context pop never leaves keys stuck as held.
 
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+## Installation
 
-## Install
+This package is not yet published; install from the repository:
 
-A C++20 library built with CMake. Until it is published to a vcpkg registry, add this repository
-at a release tag as a subdirectory (or through `FetchContent`) and link its target:
-
-```cmake
-add_subdirectory(u626-input-rebinding)
-target_link_libraries(app PRIVATE trysac::input_rebinding)
+```bash
+git clone <repository-url>
+cd input-rebinding
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 ```
-
-Requires a C++20 compiler and CMake 3.29 or newer. No dependencies outside the C++ standard
-library.
 
 ## Usage
 
 ```cpp
-#include <trysac/input_rebinding/text.hpp>
+#include <trysac/input_rebinding/input_map.hpp>
 
-// normalize trims surrounding whitespace and lower-cases the text.
-auto name = trysac::input_rebinding::normalize("  Hello World ");  // "hello world"
+using namespace trysac::input_rebinding;
 
-// Blank input is rejected explicitly instead of returning an empty string.
-trysac::input_rebinding::normalize("   ");  // throws BlankInputError ("input is blank")
+int main() {
+    InputMap map;
+    map.bind("jump", Key::Space);
+    map.axis("move_x", AxisBindingConfig{.positive_key = Key::D,
+                                         .negative_key = Key::A,
+                                         .stick_input = Input::make_axis(0),
+                                         .deadzone = 0.2F,
+                                         .invert = false,
+                                         .sensitivity = 1.0F,
+                                         });
+
+    const std::vector<InputEvent> events = {{InputEvent{.input = Input::make_key(Key::Space), .value = 1.0F,}}};
+    map.update(events, 1.0F / 60.0F);
+
+    if (map.pressed("jump")) {
+        // jump!
+    }
+    const float move = map.axis("move_x");
+    if (move > 0.0F) {
+        // move right
+    }
+    return 0;
+}
 ```
-
-## Documentation
-
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
 
 ## How to verify
 
-Run `make ci` from the repository root. It runs the same gate as the factory and CI, and it must pass before a pull request.
+Run the tests (requires CMake, Ninja, clang, vcpkg):
 
-## License
+```bash
+cmake -P scripts/configure.cmake
+cmake -P scripts/check.cmake
+```
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+The conformance suite was not run: this library has no external conformance suite, so no SHA-256 checksum is pinned.

@@ -1,30 +1,24 @@
 # Architecture
 
-## Purpose
+This library provides input mapping and rebinding for games and other interactive applications.
 
-`input-rebinding` is a small, dependency-free C++20 library: Maps keys, buttons and axes to game actions with contexts, chords, conflict checks and profiles that survive new versions
+## Core Concepts
 
-## Shape
+- **Input** identifies a concrete source: a keyboard key, a button, or an analog axis.
+- **ActionBinding** associates an action name with either a single input, a chord of keys, or an axis configuration.
+- **InputMap** manages a stack of contexts. Bindings are added to the top context; higher contexts hide lower ones for the same inputs.
+- **AxisBinding** combines positive/negative keys and an optional analog stick into a composite axis value with deadzone, inversion and sensitivity.
+- **Profiles** serialize bindings to a text format (version 1) and can be reloaded, with errors reported by line number.
 
-```text
-caller code --> include/trysac/input_rebinding/*.hpp (namespace trysac::input_rebinding)
-                    |
-                    +-- src/*.cpp: pure functions; no I/O, no global mutable state
-                    +-- anonymous-namespace helpers and private headers under src/ (optional)
-```
+## Design Decisions
 
-- **Public API**: every declaration of the public headers under `include/`. Code in `src/` and in
-  anonymous namespaces may change without a major version.
-- **Errors**: invalid input throws a `std::invalid_argument` subclass of the library (such as
-  `BlankInputError`) documented with `@throws`. The library never prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept a `std::istream&`, a `std::span` or a small
-  interface instead of opening resources, and record the choice in an ADR.
+- Contexts are layers: the topmost binding for an input wins, even if the binding is a chord whose other keys are not currently held.
+- In one context, the binding that needs the most keys wins among those fully held, so a chord takes precedence over a single binding.
+- Edge detection for pressed/released is done incrementally while processing events, allowing both flags to be true if a key is pressed and released in the same frame.
+- Hold timing uses the passed `dt` and only triggers after the duration is reached; the timer resets when the input is released.
+- Toggle mode flips the logical state on each rising edge of the underlying input condition.
+- Capture mode binds the next valid key/button to the action; Escape cancels. The captured press triggers no action.
 
-## Quality contract
+## Thread Safety
 
-`scripts/check.cmake` is the single definition of the gates; `fabrica.json` tells the factory and
-CI how to run it. See [TESTING.md](TESTING.md).
-
-## Decisions
-
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+`InputMap` is not thread-safe; it should be used from a single thread, typically the game loop.
